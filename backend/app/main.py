@@ -1,24 +1,23 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.config import settings
+from app.exceptions import register_exception_handlers
+from app.routers import root,health
 
 app = FastAPI(
-    title="LeeTrack API",
-    description="AI-powered daily leetcode companion",
-    version="0.1.0",
+    title=settings.APP_NAME,
+    description=settings.APP_DESCRIPTION,
+    version=settings.APP_VERSION,
 )
 
-@app.get("/")
-def root():
-    return {
-        "project":"LeeTrack",
-        "tagline":"Solve. Track. Improve. Repeat",
-        "message":"Welcome to LeeTrack API",
-        "version":"0.1.0",
-    }
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-
-@app.get("/health")
-def health_check():
-    return{
-        "status":"healthy",
-        "service":"leetrack-backend"
-    }
+register_exception_handlers(app)
+app.include_router(root.router)
+app.include_router(health.router)
