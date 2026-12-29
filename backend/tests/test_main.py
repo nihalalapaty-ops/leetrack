@@ -46,3 +46,10 @@ def test_cors_allowed_origin():
         response.headers["access-control-allow-origin"]
         == "http://localhost:5173"
     )
+
+
+def test_versioned_health_endpoint():
+    response = client.get("/api/v1/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "healthy"

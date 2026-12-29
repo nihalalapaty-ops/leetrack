@@ -2,6 +2,8 @@ import logging
 from fastapi import FastAPI,Request
 from fastapi.responses import JSONResponse
 
+from app.schemas.common import ErrorResponse
+
 logger = logging.getLogger(__name__)
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -15,10 +17,10 @@ def register_exception_handlers(app: FastAPI) -> None:
             exc_info =(type(exc),exc,exc.__traceback__),
         )
 
+        response = ErrorResponse(
+            error="Internal server error",
+        )
         return JSONResponse(
             status_code=500,
-            content={
-                "success":False,
-                "error":"Internal server error",
-            },
+            content=response.model_dump(),
         )
