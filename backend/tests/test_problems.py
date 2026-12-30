@@ -136,3 +136,82 @@ def test_empty_search_results():
     assert response.status_code == 200
     assert response.json()["total"] == 0
     assert response.json()["problems"] == []
+
+
+def test_pagination():
+    response = client.get(
+        URL,
+        params={"page": 2, "limit": 3},
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 10
+    assert data["page"] == 2
+    assert data["limit"] == 3
+    assert data["total_pages"] == 4
+    assert len(data["problems"]) == 3
+
+
+def test_invalid_page():
+    response = client.get(
+        URL,
+        params={"page": 0},
+    )
+
+    assert response.status_code == 422
+
+
+def test_invalid_limit():
+    response = client.get(
+        URL,
+        params={"limit": 101},
+    )
+
+    assert response.status_code == 422
+
+
+def test_sort_by_title():
+    response = client.get(
+        URL,
+        params={
+            "sort_by": "title",
+            "order": "asc",
+        },
+    )
+
+    assert response.status_code == 200
+
+    titles = [
+        problem["title"]
+        for problem in response.json()["problems"]
+    ]
+
+    assert titles == sorted(titles, key=str.lower)
+
+
+def test_sort_by_difficulty():
+    response = client.get(
+        URL,
+        params={
+            "sort_by": "difficulty",
+            "order": "desc",
+        },
+    )
+
+    assert response.status_code == 200
+
+    ranks = {
+        "easy": 1,
+        "medium": 2,
+        "hard": 3,
+    }
+
+    values = [
+        ranks[problem["difficulty"]]
+        for problem in response.json()["problems"]
+    ]
+
+    assert values == sorted(values, reverse=True)

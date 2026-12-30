@@ -8,6 +8,8 @@ from app.schemas.preferences import Difficulty
 from app.schemas.problem import (
     ProblemListResponse,
     ProblemResponse,
+    SortBy,
+    SortOrder,
 )
 from app.services.problem_service import ProblemService
 
@@ -18,10 +20,7 @@ router = APIRouter(
 )
 
 
-@router.get(
-    "",
-    response_model=ProblemListResponse,
-)
+@router.get("", response_model=ProblemListResponse)
 def list_problems(
     service: Annotated[
         ProblemService,
@@ -33,17 +32,20 @@ def list_problems(
         str | None,
         Query(min_length=1, max_length=100),
     ] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    limit: Annotated[int, Query(ge=1, le=100)] = 10,
+    sort_by: SortBy = SortBy.ID,
+    order: SortOrder = SortOrder.ASC,
 ) -> ProblemListResponse:
 
-    problems = service.get_problems(
+    return service.get_paginated_problems(
         difficulty=difficulty,
         topic=topic,
         search=search,
-    )
-
-    return ProblemListResponse(
-        total=len(problems),
-        problems=problems,
+        page=page,
+        limit=limit,
+        sort_by=sort_by,
+        order=order,
     )
 
 
