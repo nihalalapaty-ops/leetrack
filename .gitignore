@@ -12,10 +12,6 @@ __pycache__/
 .env.*
 !.env.example
 
-# Local databases
-*.db
-*.sqlite3
-
 # Frontend dependencies
 node_modules/
 dist/
@@ -33,3 +29,11 @@ dist/
 
 # Logs
 *.log
+
+# Local SQLite database files
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
