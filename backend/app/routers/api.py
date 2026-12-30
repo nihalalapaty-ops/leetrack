@@ -7,6 +7,8 @@ from app.routers import (
     problems,
     analytics,
     recommendations,
+    progress,
+    sessions,
 )
 
 
@@ -17,3 +19,5 @@ api_router.include_router(preferences.router)
 api_router.include_router(problems.router)
 api_router.include_router(analytics.router)
 api_router.include_router(recommendations.router)
+api_router.include_router(progress.router)
+api_router.include_router(sessions.router)

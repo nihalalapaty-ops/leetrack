@@ -6,12 +6,17 @@ from app.schemas.recommendation import (
     RecommendedProblem,
 )
 from app.services.problem_service import ProblemService
-
+from app.services.progress_service import ProgressService
 
 class RecommendationService:
 
-    def __init__(self, problem_service: ProblemService):
+    def __init__(
+    self,
+    problem_service: ProblemService,
+    progress_service: ProgressService | None = None,
+    ):
         self.problem_service = problem_service
+        self.progress_service = progress_service
 
     def recommend(
         self,
@@ -24,6 +29,11 @@ class RecommendationService:
         )
 
         solved_ids = set(request.solved_problem_ids)
+
+        if self.progress_service is not None:
+            solved_ids.update(
+                self.progress_service.get_solved_ids()
+            )
 
         estimated_times = {
             Difficulty.EASY: 15,
