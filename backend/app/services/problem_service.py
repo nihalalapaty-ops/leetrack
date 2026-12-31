@@ -1,7 +1,8 @@
 
 from math import ceil
+from urllib.parse import urlparse
 
-from app.data.problems import PROBLEMS
+from app.repositories.problem_repository import ProblemRepository
 from app.schemas.preferences import Difficulty
 from app.schemas.problem import (
     ProblemResponse,
@@ -13,11 +14,42 @@ from app.schemas.problem import (
 
 class ProblemService:
 
-    def __init__(self):
-        self.problems = [
-            ProblemResponse(**problem)
-            for problem in PROBLEMS
+    def __init__(self, repository: ProblemRepository):
+        self.repository = repository
+
+    def _to_response(self, problem) -> ProblemResponse:
+        path = urlparse(str(problem.url)).path
+
+        parts = [
+            part
+            for part in path.split("/")
+            if part
         ]
+
+        if "problems" in parts:
+            index = parts.index("problems")
+
+            if index + 1 < len(parts):
+                slug = parts[index + 1]
+            else:
+                slug = problem.title.lower().replace(" ", "-")
+        else:
+            slug = problem.title.lower().replace(" ", "-")
+
+        topics = [
+            topic.strip().lower()
+            for topic in problem.topic.split(",")
+            if topic.strip()
+        ]
+
+        return ProblemResponse(
+            id=problem.id,
+            title=problem.title,
+            slug=slug,
+            difficulty=problem.difficulty,
+            topics=topics,
+            url=problem.url,
+        )
 
     def get_problems(
         self,
@@ -26,7 +58,10 @@ class ProblemService:
         search: str | None = None,
     ) -> list[ProblemResponse]:
 
-        results = self.problems.copy()
+        results = [
+            self._to_response(problem)
+            for problem in self.repository.list_all()
+        ]
 
         if difficulty is not None:
             results = [
@@ -116,8 +151,9 @@ class ProblemService:
         problem_id: int,
     ) -> ProblemResponse | None:
 
-        for problem in self.problems:
-            if problem.id == problem_id:
-                return problem
+        problem = self.repository.get_by_id(problem_id)
 
-        return None
+        if problem is None:
+            return None
+
+        return self._to_response(problem)

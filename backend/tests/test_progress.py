@@ -8,7 +8,6 @@ from app.dependencies import (
     get_progress_service,
     get_recommendation_service,
 )
-from app.services.problem_service import ProblemService
 from app.services.progress_service import ProgressService
 from app.services.recommendation_service import (
     RecommendationService,
@@ -19,9 +18,13 @@ URL = "/api/v1/progress"
 
 
 @pytest.fixture
-def client():
-    problems = ProblemService()
+def client(problem_service):
+    problems = problem_service
     progress = ProgressService(problems)
+
+    previous_overrides = (
+        app.dependency_overrides.copy()
+    )
 
     app.dependency_overrides[get_progress_service] = (
         lambda: progress
@@ -34,8 +37,13 @@ def client():
     try:
         with TestClient(app) as test_client:
             yield test_client
+
     finally:
         app.dependency_overrides.clear()
+
+        app.dependency_overrides.update(
+            previous_overrides
+        )
 
 
 def test_default_progress(client):

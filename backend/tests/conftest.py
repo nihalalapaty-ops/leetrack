@@ -1,0 +1,101 @@
+
+import pytest
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.models import Problem
+from app.db.session import get_db
+from app.main import app
+
+from app.repositories.problem_repository import ProblemRepository
+from app.services.problem_service import ProblemService
+
+from app.data.problems import PROBLEMS
+
+
+@pytest.fixture
+def db():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+
+    Problem.metadata.create_all(bind=engine)
+
+    TestingSessionLocal = sessionmaker(
+        bind=engine,
+        autoflush=False,
+        autocommit=False,
+    )
+
+    session = TestingSessionLocal()
+
+    try:
+        for problem in PROBLEMS:
+            if hasattr(problem, "model_dump"):
+                data = problem.model_dump(mode="json")
+            else:
+                data = dict(problem)
+
+            difficulty = data["difficulty"]
+
+            if hasattr(difficulty, "value"):
+                difficulty = difficulty.value
+
+            topics = data.get("topics", [])
+
+            topic = data.get("topic")
+
+            if topic is None:
+                topic = ",".join(topics)
+
+            session.add(
+                Problem(
+                    id=data["id"],
+                    title=data["title"],
+                    difficulty=difficulty,
+                    topic=topic,
+                    url=str(data["url"]),
+                )
+            )
+
+        session.commit()
+
+        yield session
+
+    finally:
+        session.close()
+        engine.dispose()
+
+
+@pytest.fixture
+def problem_service(db):
+    return ProblemService(
+        ProblemRepository(db)
+    )
+
+
+@pytest.fixture(autouse=True)
+def override_database(db):
+    previous_overrides = (
+        app.dependency_overrides.copy()
+    )
+
+    def override_get_db():
+        yield db
+
+    app.dependency_overrides[get_db] = (
+        override_get_db
+    )
+
+    try:
+        yield
+    finally:
+        app.dependency_overrides.clear()
+
+        app.dependency_overrides.update(
+            previous_overrides
+        )

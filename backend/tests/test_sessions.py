@@ -10,7 +10,6 @@ from app.dependencies import (
     get_session_service,
     get_progress_service,
 )
-from app.services.problem_service import ProblemService
 from app.services.progress_service import ProgressService
 from app.services.session_service import SessionService
 
@@ -19,9 +18,13 @@ URL = "/api/v1/sessions"
 
 
 @pytest.fixture
-def client():
-    progress = ProgressService(ProblemService())
+def client(problem_service):
+    progress = ProgressService(problem_service)
     sessions = SessionService(progress)
+
+    previous_overrides = (
+        app.dependency_overrides.copy()
+    )
 
     app.dependency_overrides[get_session_service] = (
         lambda: sessions
@@ -34,8 +37,13 @@ def client():
     try:
         with TestClient(app) as test_client:
             yield test_client
+
     finally:
         app.dependency_overrides.clear()
+
+        app.dependency_overrides.update(
+            previous_overrides
+        )
 
 
 def payload():
@@ -108,6 +116,7 @@ def test_streak_calculation(client):
 
     for offset in [0, 1, 2, 5, 6]:
         data = payload()
+
         data["practice_date"] = (
             today - timedelta(days=offset)
         ).isoformat()
