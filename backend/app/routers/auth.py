@@ -12,7 +12,12 @@ from fastapi.exceptions import RequestValidationError
 
 from fastapi.routing import APIRoute
 
-from app.dependencies import get_auth_service
+from app.dependencies import (
+    get_auth_service,
+    get_current_user,
+)
+
+from app.models import User
 
 from app.schemas.auth import (
     UserRegister,
@@ -121,3 +126,20 @@ def login(
                 "WWW-Authenticate": "Bearer",
             },
         ) from exc
+
+
+@router.get(
+    "/me",
+    response_model=UserResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_profile(
+    current_user: Annotated[
+        User,
+        Depends(get_current_user),
+    ],
+) -> UserResponse:
+
+    return UserResponse.model_validate(
+        current_user
+    )

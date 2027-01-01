@@ -1,10 +1,23 @@
 
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status
+
+from fastapi.security import (
+    HTTPBearer,
+    HTTPAuthorizationCredentials,
+)
+
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+
+from app.models import User
+
+from app.core.security import (
+    decode_access_token,
+    TokenValidationError,
+)
 
 from app.repositories.problem_repository import (
     ProblemRepository,
@@ -32,6 +45,24 @@ from app.services.recommendation_service import (
 )
 
 
+bearer_scheme = HTTPBearer(
+    auto_error=False,
+    scheme_name="BearerAuth",
+    bearerFormat="JWT",
+)
+
+
+def authentication_error() -> HTTPException:
+
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={
+            "WWW-Authenticate": "Bearer",
+        },
+    )
+
+
 def get_user_repository(
     db: Annotated[Session, Depends(get_db)],
 ) -> UserRepository:
@@ -47,6 +78,44 @@ def get_auth_service(
 ) -> AuthService:
 
     return AuthService(repository)
+
+
+def get_current_user(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
+    repository: Annotated[
+        UserRepository,
+        Depends(get_user_repository),
+    ],
+) -> User:
+
+    if credentials is None:
+
+        raise authentication_error()
+
+    if credentials.scheme.lower() != "bearer":
+
+        raise authentication_error()
+
+    try:
+
+        user_id = decode_access_token(
+            credentials.credentials
+        )
+
+    except TokenValidationError as exc:
+
+        raise authentication_error() from exc
+
+    user = repository.get_by_id(user_id)
+
+    if user is None or not user.password_hash:
+
+        raise authentication_error()
+
+    return user
 
 
 def get_problem_service(
