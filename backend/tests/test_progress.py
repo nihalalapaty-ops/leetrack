@@ -4,15 +4,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.auth_helpers import authenticate_client
 
 
 URL = "/api/v1/progress"
 
 
 @pytest.fixture
-def client():
+def client(db):
 
     with TestClient(app) as test_client:
+
+        authenticate_client(test_client, db)
+
         yield test_client
 
 

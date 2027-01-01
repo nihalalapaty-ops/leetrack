@@ -15,17 +15,9 @@ from app.models import (
     PracticeSession,
 )
 
-from app.repositories.problem_repository import (
-    ProblemRepository,
-)
-
-from app.repositories.progress_repository import (
-    ProgressRepository,
-)
-
-from app.repositories.session_repository import (
-    SessionRepository,
-)
+from app.repositories.problem_repository import ProblemRepository
+from app.repositories.progress_repository import ProgressRepository
+from app.repositories.session_repository import SessionRepository
 
 from app.services.problem_service import ProblemService
 from app.services.progress_service import ProgressService
@@ -33,6 +25,8 @@ from app.services.session_service import SessionService
 
 from app.schemas.session import SessionCreate
 from app.schemas.progress import ProblemStatus
+
+from tests.auth_helpers import authenticate_client
 
 
 def test_future_date_streak(
@@ -65,9 +59,7 @@ def test_future_date_streak(
         future_session,
     )
 
-    current, longest = (
-        session_service.calculate_streaks()
-    )
+    current, longest = session_service.calculate_streaks()
 
     assert current == 1
     assert longest == 1
@@ -76,6 +68,8 @@ def test_future_date_streak(
 def test_invalid_problem_no_side_effects(db):
 
     with TestClient(app) as client:
+
+        authenticate_client(client, db)
 
         response = client.post(
             "/api/v1/sessions",
@@ -161,9 +155,7 @@ def test_database_reopen_persistence(tmp_path):
                 ProblemRepository(db)
             )
 
-            progress_repository = (
-                ProgressRepository(db)
-            )
+            progress_repository = ProgressRepository(db)
 
             user = (
                 progress_repository
@@ -202,11 +194,7 @@ def test_database_reopen_persistence(tmp_path):
 
     assert database_path.exists()
 
-    # Reopen the physical database using a new engine.
-
-    reopened_engine = make_file_engine(
-        database_path
-    )
+    reopened_engine = make_file_engine(database_path)
 
     ReopenedSession = sessionmaker(
         bind=reopened_engine,
@@ -222,11 +210,9 @@ def test_database_reopen_persistence(tmp_path):
 
             progress_repository = ProgressRepository(db)
 
-            saved_session = (
-                session_repository.get_by_id(
-                    user_id,
-                    session_id,
-                )
+            saved_session = session_repository.get_by_id(
+                user_id,
+                session_id,
             )
 
             assert saved_session is not None
@@ -234,11 +220,9 @@ def test_database_reopen_persistence(tmp_path):
             assert saved_session.duration_minutes == 35
             assert saved_session.solved is True
 
-            saved_progress = (
-                progress_repository.get_by_problem(
-                    user_id,
-                    1,
-                )
+            saved_progress = progress_repository.get_by_problem(
+                user_id,
+                1,
             )
 
             assert saved_progress is not None
@@ -249,15 +233,13 @@ def test_database_reopen_persistence(tmp_path):
             )
 
             assert (
-                session_repository.count_sessions(
-                    user_id
-                ) == 1
+                session_repository.count_sessions(user_id)
+                == 1
             )
 
             assert (
-                session_repository.get_total_minutes(
-                    user_id
-                ) == 35
+                session_repository.get_total_minutes(user_id)
+                == 35
             )
 
     finally:

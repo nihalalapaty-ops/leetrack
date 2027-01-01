@@ -8,9 +8,7 @@ from app.core.security import (
     DUMMY_PASSWORD_HASH,
 )
 
-from app.repositories.user_repository import (
-    UserRepository,
-)
+from app.repositories.user_repository import UserRepository
 
 from app.schemas.auth import (
     UserRegister,
@@ -18,6 +16,11 @@ from app.schemas.auth import (
     UserLogin,
     TokenResponse,
 )
+
+
+RESERVED_USERNAMES = {
+    "leetrack_local",
+}
 
 
 class DuplicateUserError(Exception):
@@ -34,13 +37,17 @@ class AuthService:
         self,
         repository: UserRepository,
     ):
-
         self.repository = repository
 
     def register(
         self,
         request: UserRegister,
     ) -> UserResponse:
+
+        if request.username in RESERVED_USERNAMES:
+            raise DuplicateUserError(
+                "Username is reserved"
+            )
 
         existing_username = (
             self.repository.get_by_username(
@@ -49,7 +56,6 @@ class AuthService:
         )
 
         if existing_username is not None:
-
             raise DuplicateUserError(
                 "Username already exists"
             )
@@ -61,7 +67,6 @@ class AuthService:
         )
 
         if existing_email is not None:
-
             raise DuplicateUserError(
                 "Email already exists"
             )
@@ -85,7 +90,6 @@ class AuthService:
                     request.username
                 ) is not None
             ):
-
                 raise DuplicateUserError(
                     "Username already exists"
                 ) from exc
@@ -95,7 +99,6 @@ class AuthService:
                     request.email
                 ) is not None
             ):
-
                 raise DuplicateUserError(
                     "Email already exists"
                 ) from exc
@@ -113,7 +116,11 @@ class AuthService:
             request.username
         )
 
-        if user is None or user.password_hash is None:
+        if (
+            user is None
+            or not user.password_hash
+            or request.username in RESERVED_USERNAMES
+        ):
 
             verify_password(
                 request.password,

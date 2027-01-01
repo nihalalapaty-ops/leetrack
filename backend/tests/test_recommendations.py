@@ -1,15 +1,27 @@
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.auth_helpers import authenticate_client
 
-
-client = TestClient(app)
 
 URL = "/api/v1/recommendations/daily"
 
 
+@pytest.fixture
+def client(db):
+
+    with TestClient(app) as test_client:
+
+        authenticate_client(test_client, db)
+
+        yield test_client
+
+
 def valid_payload():
+
     return {
         "skill_level": "intermediate",
         "preferred_difficulty": "easy",
@@ -20,7 +32,8 @@ def valid_payload():
     }
 
 
-def test_daily_recommendations():
+def test_daily_recommendations(client):
+
     response = client.post(
         URL,
         json=valid_payload(),
@@ -34,7 +47,8 @@ def test_daily_recommendations():
     assert data["estimated_total_minutes"] == 45
 
 
-def test_exclude_solved_problems():
+def test_exclude_solved_problems(client):
+
     payload = valid_payload()
     payload["solved_problem_ids"] = [1, 20]
 
@@ -52,7 +66,8 @@ def test_exclude_solved_problems():
     assert 20 not in ids
 
 
-def test_recommendation_time_budget():
+def test_recommendation_time_budget(client):
+
     payload = valid_payload()
     payload["practice_minutes"] = 20
 
@@ -66,7 +81,8 @@ def test_recommendation_time_budget():
     assert data["estimated_total_minutes"] == 15
 
 
-def test_recommendation_topic():
+def test_recommendation_topic(client):
+
     payload = valid_payload()
     payload["preferred_topic"] = "array"
 
@@ -84,7 +100,8 @@ def test_recommendation_topic():
     )
 
 
-def test_no_matching_recommendations():
+def test_no_matching_recommendations(client):
+
     payload = valid_payload()
     payload["preferred_topic"] = "nonexistent"
 

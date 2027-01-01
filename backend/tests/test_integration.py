@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.auth_helpers import authenticate_client
 
 
 SESSIONS_URL = "/api/v1/sessions"
@@ -14,9 +15,12 @@ RECOMMENDATIONS_URL = "/api/v1/recommendations/daily"
 
 
 @pytest.fixture
-def client():
+def client(db):
 
     with TestClient(app) as test_client:
+
+        authenticate_client(test_client, db)
+
         yield test_client
 
 
@@ -72,16 +76,12 @@ def test_complete_practice_workflow(client):
     assert response.status_code == 200
     assert response.json()["status"] == "solved"
 
-    response = client.get(
-        f"{PROGRESS_URL}/summary"
-    )
+    response = client.get(f"{PROGRESS_URL}/summary")
 
     assert response.status_code == 200
     assert response.json()["solved"] == 1
 
-    response = client.get(
-        f"{SESSIONS_URL}/summary"
-    )
+    response = client.get(f"{SESSIONS_URL}/summary")
 
     assert response.status_code == 200
 
@@ -102,9 +102,7 @@ def test_solved_problem_excluded(client):
 
     assert response.status_code == 200
 
-    recommendations = response.json()[
-        "recommendations"
-    ]
+    recommendations = response.json()["recommendations"]
 
     assert len(recommendations) > 0
 
@@ -112,9 +110,7 @@ def test_solved_problem_excluded(client):
 
     response = client.post(
         SESSIONS_URL,
-        json=session_payload(
-            problem_id=problem_id
-        ),
+        json=session_payload(problem_id=problem_id),
     )
 
     assert response.status_code == 201
@@ -201,9 +197,7 @@ def test_progress_notes_preserved(client):
 
 def test_empty_session_summary(client):
 
-    response = client.get(
-        f"{SESSIONS_URL}/summary"
-    )
+    response = client.get(f"{SESSIONS_URL}/summary")
 
     assert response.status_code == 200
 
@@ -236,9 +230,7 @@ def test_duplicate_day_streak(client):
 
         assert response.status_code == 201
 
-    response = client.get(
-        f"{SESSIONS_URL}/summary"
-    )
+    response = client.get(f"{SESSIONS_URL}/summary")
 
     assert response.status_code == 200
 

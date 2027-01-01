@@ -2,7 +2,6 @@
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
-
 from fastapi.security import (
     HTTPBearer,
     HTTPAuthorizationCredentials,
@@ -11,7 +10,6 @@ from fastapi.security import (
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-
 from app.models import User
 
 from app.core.security import (
@@ -19,30 +17,16 @@ from app.core.security import (
     TokenValidationError,
 )
 
-from app.repositories.problem_repository import (
-    ProblemRepository,
-)
-
-from app.repositories.progress_repository import (
-    ProgressRepository,
-)
-
-from app.repositories.session_repository import (
-    SessionRepository,
-)
-
-from app.repositories.user_repository import (
-    UserRepository,
-)
+from app.repositories.problem_repository import ProblemRepository
+from app.repositories.progress_repository import ProgressRepository
+from app.repositories.session_repository import SessionRepository
+from app.repositories.user_repository import UserRepository
 
 from app.services.problem_service import ProblemService
 from app.services.progress_service import ProgressService
 from app.services.session_service import SessionService
 from app.services.auth_service import AuthService
-
-from app.services.recommendation_service import (
-    RecommendationService,
-)
+from app.services.recommendation_service import RecommendationService
 
 
 bearer_scheme = HTTPBearer(
@@ -92,27 +76,26 @@ def get_current_user(
 ) -> User:
 
     if credentials is None:
-
         raise authentication_error()
 
     if credentials.scheme.lower() != "bearer":
-
         raise authentication_error()
 
     try:
-
         user_id = decode_access_token(
             credentials.credentials
         )
 
     except TokenValidationError as exc:
-
         raise authentication_error() from exc
 
     user = repository.get_by_id(user_id)
 
-    if user is None or not user.password_hash:
-
+    if (
+        user is None
+        or not user.password_hash
+        or user.username == "leetrack_local"
+    ):
         raise authentication_error()
 
     return user
@@ -150,14 +133,16 @@ def get_progress_service(
         ProgressRepository,
         Depends(get_progress_repository),
     ],
+    current_user: Annotated[
+        User,
+        Depends(get_current_user),
+    ],
 ) -> ProgressService:
-
-    user = repository.get_or_create_default_user()
 
     return ProgressService(
         problem_service=problems,
         repository=repository,
-        user_id=user.id,
+        user_id=current_user.id,
     )
 
 
