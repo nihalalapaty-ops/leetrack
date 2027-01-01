@@ -18,13 +18,35 @@ from app.repositories.session_repository import (
     SessionRepository,
 )
 
+from app.repositories.user_repository import (
+    UserRepository,
+)
+
 from app.services.problem_service import ProblemService
 from app.services.progress_service import ProgressService
 from app.services.session_service import SessionService
+from app.services.auth_service import AuthService
 
 from app.services.recommendation_service import (
     RecommendationService,
 )
+
+
+def get_user_repository(
+    db: Annotated[Session, Depends(get_db)],
+) -> UserRepository:
+
+    return UserRepository(db)
+
+
+def get_auth_service(
+    repository: Annotated[
+        UserRepository,
+        Depends(get_user_repository),
+    ],
+) -> AuthService:
+
+    return AuthService(repository)
 
 
 def get_problem_service(
