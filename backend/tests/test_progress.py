@@ -4,49 +4,20 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.dependencies import (
-    get_progress_service,
-    get_recommendation_service,
-)
-from app.services.progress_service import ProgressService
-from app.services.recommendation_service import (
-    RecommendationService,
-)
 
 
 URL = "/api/v1/progress"
 
 
 @pytest.fixture
-def client(problem_service):
-    problems = problem_service
-    progress = ProgressService(problems)
+def client():
 
-    previous_overrides = (
-        app.dependency_overrides.copy()
-    )
-
-    app.dependency_overrides[get_progress_service] = (
-        lambda: progress
-    )
-
-    app.dependency_overrides[get_recommendation_service] = (
-        lambda: RecommendationService(problems, progress)
-    )
-
-    try:
-        with TestClient(app) as test_client:
-            yield test_client
-
-    finally:
-        app.dependency_overrides.clear()
-
-        app.dependency_overrides.update(
-            previous_overrides
-        )
+    with TestClient(app) as test_client:
+        yield test_client
 
 
 def test_default_progress(client):
+
     response = client.get(f"{URL}/1")
 
     assert response.status_code == 200
@@ -54,6 +25,7 @@ def test_default_progress(client):
 
 
 def test_update_progress(client):
+
     response = client.put(
         f"{URL}/1",
         json={"status": "solved"},
@@ -64,6 +36,7 @@ def test_update_progress(client):
 
 
 def test_progress_persists(client):
+
     client.put(
         f"{URL}/1",
         json={"status": "attempted"},
@@ -75,6 +48,7 @@ def test_progress_persists(client):
 
 
 def test_invalid_status(client):
+
     response = client.put(
         f"{URL}/1",
         json={"status": "invalid"},
@@ -84,12 +58,14 @@ def test_invalid_status(client):
 
 
 def test_unknown_problem(client):
+
     response = client.get(f"{URL}/999999")
 
     assert response.status_code == 404
 
 
 def test_progress_summary(client):
+
     client.put(
         f"{URL}/1",
         json={"status": "solved"},
@@ -111,6 +87,7 @@ def test_progress_summary(client):
 
 
 def test_recommendation_excludes_tracked_problem(client):
+
     client.put(
         f"{URL}/1",
         json={"status": "solved"},

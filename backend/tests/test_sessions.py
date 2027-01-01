@@ -6,11 +6,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+
 from app.dependencies import (
     get_session_service,
-    get_progress_service,
 )
-from app.services.progress_service import ProgressService
+
 from app.services.session_service import SessionService
 
 
@@ -18,9 +18,9 @@ URL = "/api/v1/sessions"
 
 
 @pytest.fixture
-def client(problem_service):
-    progress = ProgressService(problem_service)
-    sessions = SessionService(progress)
+def client(progress_service):
+
+    sessions = SessionService(progress_service)
 
     previous_overrides = (
         app.dependency_overrides.copy()
@@ -28,10 +28,6 @@ def client(problem_service):
 
     app.dependency_overrides[get_session_service] = (
         lambda: sessions
-    )
-
-    app.dependency_overrides[get_progress_service] = (
-        lambda: progress
     )
 
     try:
@@ -47,6 +43,7 @@ def client(problem_service):
 
 
 def payload():
+
     return {
         "problem_id": 1,
         "duration_minutes": 20,
@@ -55,13 +52,18 @@ def payload():
 
 
 def test_create_session(client):
-    response = client.post(URL, json=payload())
+
+    response = client.post(
+        URL,
+        json=payload(),
+    )
 
     assert response.status_code == 201
     assert response.json()["id"] == 1
 
 
 def test_list_sessions(client):
+
     client.post(URL, json=payload())
 
     response = client.get(URL)
@@ -71,6 +73,7 @@ def test_list_sessions(client):
 
 
 def test_invalid_duration(client):
+
     data = payload()
     data["duration_minutes"] = 0
 
@@ -80,6 +83,7 @@ def test_invalid_duration(client):
 
 
 def test_unknown_session_problem(client):
+
     data = payload()
     data["problem_id"] = 999999
 
@@ -89,15 +93,19 @@ def test_unknown_session_problem(client):
 
 
 def test_session_updates_progress(client):
+
     client.post(URL, json=payload())
 
-    response = client.get("/api/v1/progress/1")
+    response = client.get(
+        "/api/v1/progress/1"
+    )
 
     assert response.status_code == 200
     assert response.json()["status"] == "solved"
 
 
 def test_session_summary(client):
+
     client.post(URL, json=payload())
     client.post(URL, json=payload())
 
@@ -112,16 +120,21 @@ def test_session_summary(client):
 
 
 def test_streak_calculation(client):
+
     today = date.today()
 
     for offset in [0, 1, 2, 5, 6]:
+
         data = payload()
 
         data["practice_date"] = (
             today - timedelta(days=offset)
         ).isoformat()
 
-        response = client.post(URL, json=data)
+        response = client.post(
+            URL,
+            json=data,
+        )
 
         assert response.status_code == 201
 
