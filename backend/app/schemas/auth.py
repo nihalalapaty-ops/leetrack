@@ -1,4 +1,6 @@
 
+from typing import Literal
+
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -54,3 +56,33 @@ class UserResponse(BaseModel):
     model_config = ConfigDict(
         from_attributes=True
     )
+
+
+class UserLogin(BaseModel):
+
+    username: str = Field(
+        min_length=1,
+        max_length=50,
+    )
+
+    password: str = Field(
+        min_length=1,
+        max_length=128,
+        repr=False,
+    )
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def normalize_username(cls, value):
+
+        if isinstance(value, str):
+            return value.strip().lower()
+
+        return value
+
+
+class TokenResponse(BaseModel):
+
+    access_token: str
+
+    token_type: Literal["bearer"] = "bearer"

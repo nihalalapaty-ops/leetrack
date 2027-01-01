@@ -1,7 +1,12 @@
 
 from sqlalchemy.exc import IntegrityError
 
-from app.core.security import hash_password
+from app.core.security import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    DUMMY_PASSWORD_HASH,
+)
 
 from app.repositories.user_repository import (
     UserRepository,
@@ -10,10 +15,16 @@ from app.repositories.user_repository import (
 from app.schemas.auth import (
     UserRegister,
     UserResponse,
+    UserLogin,
+    TokenResponse,
 )
 
 
 class DuplicateUserError(Exception):
+    pass
+
+
+class InvalidCredentialsError(Exception):
     pass
 
 
@@ -92,3 +103,43 @@ class AuthService:
             raise
 
         return UserResponse.model_validate(user)
+
+    def login(
+        self,
+        request: UserLogin,
+    ) -> TokenResponse:
+
+        user = self.repository.get_by_username(
+            request.username
+        )
+
+        if user is None or user.password_hash is None:
+
+            verify_password(
+                request.password,
+                DUMMY_PASSWORD_HASH,
+            )
+
+            raise InvalidCredentialsError(
+                "Invalid username or password"
+            )
+
+        password_valid = verify_password(
+            request.password,
+            user.password_hash,
+        )
+
+        if not password_valid:
+
+            raise InvalidCredentialsError(
+                "Invalid username or password"
+            )
+
+        access_token = create_access_token(
+            user.id
+        )
+
+        return TokenResponse(
+            access_token=access_token,
+            token_type="bearer",
+        )

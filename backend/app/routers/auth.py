@@ -17,11 +17,14 @@ from app.dependencies import get_auth_service
 from app.schemas.auth import (
     UserRegister,
     UserResponse,
+    UserLogin,
+    TokenResponse,
 )
 
 from app.services.auth_service import (
     AuthService,
     DuplicateUserError,
+    InvalidCredentialsError,
 )
 
 
@@ -89,4 +92,32 @@ def register(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    status_code=status.HTTP_200_OK,
+)
+def login(
+    request: UserLogin,
+    service: Annotated[
+        AuthService,
+        Depends(get_auth_service),
+    ],
+) -> TokenResponse:
+
+    try:
+
+        return service.login(request)
+
+    except InvalidCredentialsError as exc:
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password",
+            headers={
+                "WWW-Authenticate": "Bearer",
+            },
         ) from exc
