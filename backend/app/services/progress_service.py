@@ -55,6 +55,8 @@ class ProgressService:
         self,
         problem_id: int,
         request: ProgressUpdate,
+        *,
+        commit: bool = True,
     ) -> ProgressResponse | None:
 
         problem = self.problem_service.get_problem_by_id(
@@ -69,6 +71,7 @@ class ProgressService:
             problem_id=problem_id,
             status=request.status,
             notes=request.notes,
+            commit=commit,
         )
 
         return self._to_response(record)

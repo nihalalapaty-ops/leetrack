@@ -1,73 +1,134 @@
 
 from datetime import date, timedelta
 
+from app.models import PracticeSession
+
 from app.schemas.progress import (
     ProblemStatus,
     ProgressUpdate,
 )
+
 from app.schemas.session import (
     SessionCreate,
     SessionResponse,
     SessionSummary,
 )
+
+from app.repositories.session_repository import (
+    SessionRepository,
+)
+
 from app.services.progress_service import ProgressService
 
 
 class SessionService:
 
-    def __init__(self, progress_service: ProgressService):
+    def __init__(
+        self,
+        progress_service: ProgressService,
+        repository: SessionRepository,
+    ):
         self.progress_service = progress_service
-        self.sessions: list[SessionResponse] = []
+        self.repository = repository
+        self.user_id = progress_service.user_id
+
+        if (
+            self.repository.db
+            is not self.progress_service.repository.db
+        ):
+            raise ValueError(
+                "Session and progress repositories "
+                "must share the same database session"
+            )
+
+    def _to_response(
+        self,
+        record: PracticeSession,
+    ) -> SessionResponse:
+
+        return SessionResponse(
+            id=record.id,
+            problem_id=record.problem_id,
+            duration_minutes=record.duration_minutes,
+            solved=record.solved,
+            practice_date=record.practice_date,
+        )
 
     def create_session(
         self,
         request: SessionCreate,
     ) -> SessionResponse | None:
 
-        progress = self.progress_service.get_progress(
-            request.problem_id
-        )
+        db = self.repository.db
 
-        if progress is None:
-            return None
+        try:
+            progress = self.progress_service.get_progress(
+                request.problem_id
+            )
 
-        session = SessionResponse(
-            id=len(self.sessions) + 1,
-            **request.model_dump(),
-        )
+            if progress is None:
+                return None
 
-        self.sessions.append(session)
+            record = self.repository.create(
+                user_id=self.user_id,
+                request=request,
+                commit=False,
+            )
 
-        if request.solved:
-            status = ProblemStatus.SOLVED
+            if request.solved:
+                status = ProblemStatus.SOLVED
 
-        elif progress.status == ProblemStatus.SOLVED:
-            status = ProblemStatus.SOLVED
+            elif progress.status == ProblemStatus.SOLVED:
+                status = ProblemStatus.SOLVED
 
-        else:
-            status = ProblemStatus.ATTEMPTED
+            else:
+                status = ProblemStatus.ATTEMPTED
 
-        self.progress_service.update_progress(
-            request.problem_id,
-            ProgressUpdate(
-                status=status,
-                notes=progress.notes,
-            ),
-        )
+            updated = self.progress_service.update_progress(
+                request.problem_id,
+                ProgressUpdate(
+                    status=status,
+                    notes=progress.notes,
+                ),
+                commit=False,
+            )
 
-        return session
+            if updated is None:
+                raise RuntimeError(
+                    "Unable to update problem progress"
+                )
+
+            response = self._to_response(record)
+
+            db.commit()
+
+            return response
+
+        except Exception:
+            db.rollback()
+            raise
 
     def get_sessions(self) -> list[SessionResponse]:
-        return self.sessions.copy()
+
+        records = self.repository.get_all(
+            self.user_id
+        )
+
+        return [
+            self._to_response(record)
+            for record in records
+        ]
 
     def calculate_streaks(self) -> tuple[int, int]:
 
         today = date.today()
 
         days = {
-            session.practice_date
-            for session in self.sessions
-            if session.practice_date <= today
+            day
+            for day in self.repository.get_practice_dates(
+                self.user_id
+            )
+            if day <= today
         }
 
         if not days:
@@ -84,6 +145,7 @@ class SessionService:
                 and day == previous + timedelta(days=1)
             ):
                 running += 1
+
             else:
                 running = 1
 
@@ -107,14 +169,14 @@ class SessionService:
         current, longest = self.calculate_streaks()
 
         return SessionSummary(
-            total_sessions=len(self.sessions),
-            total_minutes=sum(
-                session.duration_minutes
-                for session in self.sessions
+            total_sessions=self.repository.count_sessions(
+                self.user_id
             ),
-            solved_sessions=sum(
-                session.solved
-                for session in self.sessions
+            total_minutes=self.repository.get_total_minutes(
+                self.user_id
+            ),
+            solved_sessions=self.repository.count_solved_sessions(
+                self.user_id
             ),
             current_streak=current,
             longest_streak=longest,

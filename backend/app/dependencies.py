@@ -14,9 +14,14 @@ from app.repositories.progress_repository import (
     ProgressRepository,
 )
 
+from app.repositories.session_repository import (
+    SessionRepository,
+)
+
 from app.services.problem_service import ProblemService
 from app.services.progress_service import ProgressService
 from app.services.session_service import SessionService
+
 from app.services.recommendation_service import (
     RecommendationService,
 )
@@ -26,9 +31,9 @@ def get_problem_service(
     db: Annotated[Session, Depends(get_db)],
 ) -> ProblemService:
 
-    repository = ProblemRepository(db)
-
-    return ProblemService(repository)
+    return ProblemService(
+        ProblemRepository(db)
+    )
 
 
 def get_progress_repository(
@@ -36,6 +41,13 @@ def get_progress_repository(
 ) -> ProgressRepository:
 
     return ProgressRepository(db)
+
+
+def get_session_repository(
+    db: Annotated[Session, Depends(get_db)],
+) -> SessionRepository:
+
+    return SessionRepository(db)
 
 
 def get_progress_service(
@@ -63,9 +75,16 @@ def get_session_service(
         ProgressService,
         Depends(get_progress_service),
     ],
+    repository: Annotated[
+        SessionRepository,
+        Depends(get_session_repository),
+    ],
 ) -> SessionService:
 
-    return SessionService(progress)
+    return SessionService(
+        progress_service=progress,
+        repository=repository,
+    )
 
 
 def get_recommendation_service(

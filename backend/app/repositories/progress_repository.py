@@ -74,6 +74,8 @@ class ProgressRepository:
         problem_id: int,
         status: ProblemStatus,
         notes: str = "",
+        *,
+        commit: bool = True,
     ) -> ProblemProgress:
 
         status = ProblemStatus(status).value
@@ -100,7 +102,11 @@ class ProgressRepository:
         )
 
         self.db.execute(statement)
-        self.db.commit()
+
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
 
         self.db.expire_all()
 

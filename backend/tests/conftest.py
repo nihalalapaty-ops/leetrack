@@ -17,14 +17,20 @@ from app.repositories.progress_repository import (
     ProgressRepository,
 )
 
+from app.repositories.session_repository import (
+    SessionRepository,
+)
+
 from app.services.problem_service import ProblemService
 from app.services.progress_service import ProgressService
+from app.services.session_service import SessionService
 
 from app.data.problems import PROBLEMS
 
 
 @pytest.fixture
 def db():
+
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -103,6 +109,12 @@ def progress_repository(db):
 
 
 @pytest.fixture
+def session_repository(db):
+
+    return SessionRepository(db)
+
+
+@pytest.fixture
 def test_user(progress_repository):
 
     return (
@@ -122,6 +134,18 @@ def progress_service(
         problem_service=problem_service,
         repository=progress_repository,
         user_id=test_user.id,
+    )
+
+
+@pytest.fixture
+def session_service(
+    progress_service,
+    session_repository,
+):
+
+    return SessionService(
+        progress_service=progress_service,
+        repository=session_repository,
     )
 
 

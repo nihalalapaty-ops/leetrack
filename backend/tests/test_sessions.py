@@ -7,39 +7,15 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 
-from app.dependencies import (
-    get_session_service,
-)
-
-from app.services.session_service import SessionService
-
 
 URL = "/api/v1/sessions"
 
 
 @pytest.fixture
-def client(progress_service):
+def client():
 
-    sessions = SessionService(progress_service)
-
-    previous_overrides = (
-        app.dependency_overrides.copy()
-    )
-
-    app.dependency_overrides[get_session_service] = (
-        lambda: sessions
-    )
-
-    try:
-        with TestClient(app) as test_client:
-            yield test_client
-
-    finally:
-        app.dependency_overrides.clear()
-
-        app.dependency_overrides.update(
-            previous_overrides
-        )
+    with TestClient(app) as test_client:
+        yield test_client
 
 
 def payload():
