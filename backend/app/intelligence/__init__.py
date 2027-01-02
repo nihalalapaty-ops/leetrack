@@ -8,10 +8,23 @@ from app.intelligence.scoring import (
     ScoringEngine,
 )
 
+from app.intelligence.weakness import (
+    NEUTRAL_WEAKNESS,
+    normalize_topics,
+    ProblemPractice,
+    TopicWeakness,
+    WeaknessAnalyzer,
+)
+
 
 __all__ = [
     "ScoringFactors",
     "ScoreBreakdown",
     "ScoredProblem",
     "ScoringEngine",
+    "NEUTRAL_WEAKNESS",
+    "normalize_topics",
+    "ProblemPractice",
+    "TopicWeakness",
+    "WeaknessAnalyzer",
 ]
