@@ -12,6 +12,11 @@ from pydantic import (
 
 class UserRegister(BaseModel):
 
+    model_config = ConfigDict(
+        extra="forbid",
+        hide_input_in_errors=True,
+    )
+
     username: str = Field(
         min_length=3,
         max_length=50,
@@ -19,7 +24,7 @@ class UserRegister(BaseModel):
     )
 
     email: EmailStr = Field(
-        max_length=255
+        max_length=255,
     )
 
     password: str = Field(
@@ -33,6 +38,7 @@ class UserRegister(BaseModel):
     def normalize_username(cls, value):
 
         if isinstance(value, str):
+
             return value.strip().lower()
 
         return value
@@ -42,6 +48,7 @@ class UserRegister(BaseModel):
     def normalize_email(cls, value):
 
         if isinstance(value, str):
+
             return value.strip().lower()
 
         return value
@@ -50,15 +57,22 @@ class UserRegister(BaseModel):
 class UserResponse(BaseModel):
 
     id: int
+
     username: str
+
     email: str
 
     model_config = ConfigDict(
-        from_attributes=True
+        from_attributes=True,
     )
 
 
 class UserLogin(BaseModel):
+
+    model_config = ConfigDict(
+        extra="forbid",
+        hide_input_in_errors=True,
+    )
 
     username: str = Field(
         min_length=1,
@@ -76,6 +90,7 @@ class UserLogin(BaseModel):
     def normalize_username(cls, value):
 
         if isinstance(value, str):
+
             return value.strip().lower()
 
         return value
@@ -83,6 +98,8 @@ class UserLogin(BaseModel):
 
 class TokenResponse(BaseModel):
 
-    access_token: str
+    access_token: str = Field(
+        repr=False
+    )
 
     token_type: Literal["bearer"] = "bearer"

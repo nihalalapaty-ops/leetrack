@@ -3,11 +3,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
-from pydantic_settings import (
-    BaseSettings,
-    SettingsConfigDict,
-)
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -46,10 +43,66 @@ class Settings(BaseSettings):
         le=1440,
     )
 
+    LOGIN_RATE_LIMIT: int = Field(
+        default=5,
+        ge=1,
+        le=100,
+    )
+
+    LOGIN_RATE_WINDOW_SECONDS: int = Field(
+        default=60,
+        ge=1,
+        le=3600,
+    )
+
+    REGISTER_RATE_LIMIT: int = Field(
+        default=5,
+        ge=1,
+        le=100,
+    )
+
+    REGISTER_RATE_WINDOW_SECONDS: int = Field(
+        default=300,
+        ge=1,
+        le=86400,
+    )
+
+    @field_validator("JWT_SECRET_KEY")
+    @classmethod
+    def validate_jwt_secret(cls, value: SecretStr):
+
+        secret = value.get_secret_value()
+
+        normalized = secret.strip().lower()
+
+        placeholders = {
+            "replace-with-your-generated-secret",
+            "change-me",
+            "your-secret-key",
+        }
+
+        if normalized in placeholders:
+            raise ValueError(
+                "JWT secret must not be a placeholder"
+            )
+
+        if len(secret.strip()) < 32:
+            raise ValueError(
+                "JWT secret must contain at least 32 characters"
+            )
+
+        if len(set(secret)) < 8:
+            raise ValueError(
+                "JWT secret has insufficient character diversity"
+            )
+
+        return value
+
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,
     )
 
 

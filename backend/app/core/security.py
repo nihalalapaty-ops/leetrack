@@ -6,6 +6,12 @@ import jwt
 from jwt.exceptions import InvalidTokenError
 
 from pwdlib import PasswordHash
+from pwdlib.exceptions import UnknownHashError
+
+from argon2.exceptions import (
+    InvalidHashError,
+    VerificationError,
+)
 
 from app.config import settings
 
@@ -15,6 +21,8 @@ password_hasher = PasswordHash.recommended()
 DUMMY_PASSWORD_HASH = password_hasher.hash(
     "unused-dummy-password"
 )
+
+MAX_USER_ID = 2**63 - 1
 
 
 class TokenValidationError(Exception):
@@ -31,10 +39,28 @@ def verify_password(
     hashed_password: str,
 ) -> bool:
 
-    return password_hasher.verify(
-        password,
-        hashed_password,
-    )
+    if not isinstance(hashed_password, str):
+        return False
+
+    if not hashed_password:
+        return False
+
+    try:
+
+        return password_hasher.verify(
+            password,
+            hashed_password,
+        )
+
+    except (
+        UnknownHashError,
+        InvalidHashError,
+        VerificationError,
+        ValueError,
+        TypeError,
+    ):
+
+        return False
 
 
 def create_access_token(
@@ -42,14 +68,19 @@ def create_access_token(
     expires_delta: timedelta | None = None,
 ) -> str:
 
+    if (
+        type(user_id) is not int
+        or user_id <= 0
+        or user_id > MAX_USER_ID
+    ):
+        raise ValueError("Invalid user ID")
+
     now = datetime.now(timezone.utc)
 
     if expires_delta is None:
 
         expires_delta = timedelta(
-            minutes=(
-                settings.ACCESS_TOKEN_EXPIRE_MINUTES
-            )
+            minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         )
 
     expiration = now + expires_delta
@@ -96,7 +127,12 @@ def decode_access_token(token: str) -> int:
 
         subject = payload["sub"]
 
-        if not isinstance(subject, str):
+        if (
+            not isinstance(subject, str)
+            or not subject.isascii()
+            or not subject.isdecimal()
+            or len(subject) > 19
+        ):
 
             raise TokenValidationError(
                 "Invalid token subject"
@@ -104,15 +140,46 @@ def decode_access_token(token: str) -> int:
 
         user_id = int(subject)
 
-        if user_id <= 0:
+        if (
+            user_id <= 0
+            or user_id > MAX_USER_ID
+            or str(user_id) != subject
+        ):
 
             raise TokenValidationError(
                 "Invalid user ID"
             )
 
+        issued_at = payload["iat"]
+
+        expiration = payload["exp"]
+
+        if (
+            type(issued_at) is not int
+            or type(expiration) is not int
+        ):
+
+            raise TokenValidationError(
+                "Invalid timestamp claims"
+            )
+
+        if (
+            issued_at < 0
+            or expiration <= issued_at
+        ):
+
+            raise TokenValidationError(
+                "Invalid token lifetime"
+            )
+
         return user_id
 
-    except (InvalidTokenError, ValueError) as exc:
+    except (
+        InvalidTokenError,
+        ValueError,
+        TypeError,
+        OverflowError,
+    ) as exc:
 
         raise TokenValidationError(
             "Invalid or expired access token"

@@ -9,6 +9,11 @@ from app.models import Problem
 from app.db.session import get_db
 from app.main import app
 
+from app.core.rate_limiter import (
+    login_rate_limiter,
+    register_rate_limiter,
+)
+
 from app.repositories.problem_repository import (
     ProblemRepository,
 )
@@ -28,12 +33,32 @@ from app.services.session_service import SessionService
 from app.data.problems import PROBLEMS
 
 
+@pytest.fixture(autouse=True)
+def reset_rate_limiters():
+
+    login_rate_limiter.reset()
+
+    register_rate_limiter.reset()
+
+    try:
+
+        yield
+
+    finally:
+
+        login_rate_limiter.reset()
+
+        register_rate_limiter.reset()
+
+
 @pytest.fixture
 def db():
 
     engine = create_engine(
         "sqlite://",
-        connect_args={"check_same_thread": False},
+        connect_args={
+            "check_same_thread": False,
+        },
         poolclass=StaticPool,
     )
 
@@ -42,8 +67,11 @@ def db():
         dbapi_connection,
         connection_record,
     ):
+
         cursor = dbapi_connection.cursor()
+
         cursor.execute("PRAGMA foreign_keys=ON")
+
         cursor.close()
 
     Problem.metadata.create_all(bind=engine)
@@ -57,22 +85,31 @@ def db():
     session = TestingSessionLocal()
 
     try:
+
         for problem in PROBLEMS:
 
             if hasattr(problem, "model_dump"):
-                data = problem.model_dump(mode="json")
+
+                data = problem.model_dump(
+                    mode="json"
+                )
+
             else:
+
                 data = dict(problem)
 
             difficulty = data["difficulty"]
 
             if hasattr(difficulty, "value"):
+
                 difficulty = difficulty.value
 
             topics = data.get("topics", [])
+
             topic = data.get("topic")
 
             if topic is None:
+
                 topic = ",".join(topics)
 
             session.add(
@@ -90,7 +127,9 @@ def db():
         yield session
 
     finally:
+
         session.close()
+
         engine.dispose()
 
 
@@ -157,6 +196,7 @@ def override_database(db):
     )
 
     def override_get_db():
+
         yield db
 
     app.dependency_overrides[get_db] = (
@@ -164,9 +204,11 @@ def override_database(db):
     )
 
     try:
+
         yield
 
     finally:
+
         app.dependency_overrides.clear()
 
         app.dependency_overrides.update(

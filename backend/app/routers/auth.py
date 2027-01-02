@@ -9,12 +9,16 @@ from fastapi import (
 )
 
 from fastapi.exceptions import RequestValidationError
-
 from fastapi.routing import APIRoute
 
 from app.dependencies import (
     get_auth_service,
     get_current_user,
+)
+
+from app.core.rate_limiter import (
+    limit_login,
+    limit_registration,
 )
 
 from app.models import User
@@ -37,17 +41,13 @@ class AuthRoute(APIRoute):
 
     def get_route_handler(self):
 
-        original_handler = (
-            super().get_route_handler()
-        )
+        original_handler = super().get_route_handler()
 
         async def custom_handler(request):
 
             try:
 
-                return await original_handler(
-                    request
-                )
+                return await original_handler(request)
 
             except RequestValidationError as exc:
 
@@ -79,6 +79,9 @@ router = APIRouter(
     "/register",
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        Depends(limit_registration),
+    ],
 )
 def register(
     request: UserRegister,
@@ -104,6 +107,9 @@ def register(
     "/login",
     response_model=TokenResponse,
     status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(limit_login),
+    ],
 )
 def login(
     request: UserLogin,
@@ -131,7 +137,6 @@ def login(
 @router.get(
     "/me",
     response_model=UserResponse,
-    status_code=status.HTTP_200_OK,
 )
 def get_profile(
     current_user: Annotated[
